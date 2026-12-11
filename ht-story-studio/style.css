@@ -1,0 +1,90 @@
+/* HT Story Studio v0.7.0 — CSS viết mới, giao diện riêng, mobile-first.
+   Nền tối chuyên nghiệp, vàng TTH (#ffb703) làm điểm nhấn, nút lớn rõ cho
+   điện thoại. Không font ngoài, không ảnh ngoài. */
+/* ---------- Nền + chữ ---------- */
+*{box-sizing:border-box}
+:root{
+  --bg:#101418; --panel:#1a2129; --panel2:#232d38; --text:#f2f5f7; --muted:#9fb0bd;
+  --accent:#ffb703; --accent2:#2ec4b6; --line:#33414f; --danger:#e4572e;
+  --ok:#3fb96a; --ok-bg:#0e3320; --bad-bg:#3a1a10;
+}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{padding:14px 16px 8px;border-bottom:1px solid var(--line)}
+h1{font-size:22px;margin:0}
+h1 span{color:var(--accent)}
+.sub{color:var(--muted);font-size:13px;margin:4px 0 0;line-height:1.5}
+main{padding:12px 14px 90px;max-width:760px;margin:0 auto}
+h2{font-size:17px;margin:14px 0 6px;color:var(--accent)}
+h3{font-size:15px;margin:12px 0 4px}
+
+/* ---------- Thanh tiến độ làm phim ---------- */
+.steps{list-style:none;display:flex;gap:6px;margin:12px 0 4px;padding:0}
+.step{flex:1;text-align:center;font-size:12px;color:var(--muted);
+  border:1px solid var(--line);border-radius:10px;padding:8px 2px;background:var(--panel)}
+.step b{display:block;font-size:15px;color:var(--text)}
+.step.on{border-color:var(--accent);color:var(--accent);font-weight:700}
+.step.on b{color:var(--accent)}
+.step.done{border-color:var(--accent2);color:var(--accent2)}
+.step.done b{color:var(--accent2)}
+
+/* ---------- Tab ---------- */
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.tab{flex:1;min-width:110px;min-height:48px;padding:12px 8px;border:1px solid var(--line);
+  border-radius:12px;background:var(--panel);color:var(--text);font-size:15px}
+.tab.on{background:var(--accent);color:#111;border-color:var(--accent);font-weight:700}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px}
+label{font-size:13px;color:var(--muted);display:block;margin:10px 0 5px}
+input,textarea,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--text);font-size:16px}
+textarea{min-height:170px;line-height:1.5}
+
+/* ---------- Nút lớn, rõ ---------- */
+button{padding:12px 16px;min-height:48px;border-radius:12px;border:0;font-size:16px;
+  font-weight:700;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+.btn{background:var(--accent);color:#111}
+.btn2{background:var(--accent2);color:#04211e}
+.btnGhost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.row button{flex:1;min-width:120px}
+.stat{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{background:var(--panel2);border:1px solid var(--line);border-radius:999px;
+  padding:8px 12px;font-size:14px}
+
+/* ---------- Shot + timeline cắt ghép ---------- */
+.shot{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;background:var(--panel2)}
+.shot b{font-size:16px}
+.shot p{margin:6px 0;color:#dbe6ee;line-height:1.45}
+.meta{color:var(--muted);font-size:13px}
+.tl-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--panel2);
+  border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px}
+.tl-row .tl-info{flex:1;min-width:140px}
+.tl-row .tl-info b{font-size:15px}
+.tl-btn{flex:0 0 auto;min-width:44px;min-height:44px;padding:8px 10px;font-size:16px}
+.tl-total{font-size:15px;font-weight:700;color:var(--accent);margin:10px 0 0}
+
+/* ---------- Kiểm tra chất lượng ---------- */
+.qc{border-radius:12px;padding:12px;font-size:14px;line-height:1.6;margin-top:10px}
+.qc-ok{background:var(--ok-bg);border:1px solid var(--ok)}
+.qc-bad{background:var(--bad-bg);border:1px solid var(--danger)}
+.qc ul{margin:6px 0 0;padding-left:20px}
+.qc li{margin:4px 0}
+
+/* ---------- Sân khấu + xem thử ---------- */
+#stage,#stage3d{width:100%;height:300px;background:#0b2e25;border:1px solid var(--line);
+  border-radius:12px;touch-action:none}
+#stage3d{height:260px;background:#274156}
+#preview{width:100%;height:auto;max-height:560px;background:#000;border:1px solid var(--line);
+  border-radius:12px;transition:opacity .5s ease,transform .45s ease}
+.note{font-size:13px;color:var(--muted);line-height:1.5}
+.shot video,.shot img{display:block}
+.shot audio{display:block}
+.warn{background:#3a2410;border:1px solid #7a4a12;border-radius:12px;padding:12px;font-size:14px;line-height:1.5}
+.freeBox{background:#0e3326;border:1px solid #2ec4b6;border-radius:12px;padding:12px;font-size:14px;line-height:1.5}
+footer{position:fixed;left:0;right:0;bottom:0;background:#0b0e11;border-top:1px solid var(--line);
+  padding:10px 14px;font-size:12px;color:var(--muted);text-align:center}
+.frameBox{background:#14202b;border:1px solid #2ec4b6;border-radius:12px;padding:12px;font-size:14px;line-height:1.5;margin-bottom:10px}
+.frameBox select,.frameBox input[type=text]{margin-top:4px}
+.frameBox input[type=color]{width:100%;height:44px;padding:2px}
+.frameBox input[type=range]{width:100%}

@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HT Story Studio — Xưởng phim ngắn của Hiển</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>HT <span>Story Studio</span></h1>
+  <p class="sub">Xưởng phim ngắn riêng của Hiển — viết kịch bản → tách cảnh → xếp sân khấu → lồng tiếng và xuất video <b>miễn phí 0 đồng</b>, không cần key. API trả phí tắt mặc định, chỉ bật khi anh muốn.</p>
+</header>
+<main>
+  <ol class="steps" id="steps">
+    <li class="step on" data-step="script"><b>1</b>Kịch bản</li>
+    <li class="step" data-step="shots"><b>2</b>Phân cảnh</li>
+    <li class="step" data-step="stage"><b>3</b>Sân khấu</li>
+    <li class="step" data-step="export"><b>4</b>Xem &amp; Xuất</li>
+  </ol>
+  <div class="tabs">
+    <button class="tab on" data-tab="script">1. Kịch bản</button>
+    <button class="tab" data-tab="shots">2. Phân cảnh</button>
+    <button class="tab" data-tab="stage">3. Sân khấu</button>
+    <button class="tab" data-tab="export">4. Xem &amp; Xuất</button>
+    <button class="tab" data-tab="api">5. API &amp; Lồng tiếng</button>
+  </div>
+
+  <section class="panel" id="tab-script">
+    <label for="projName">Tên phim</label>
+    <input id="projName" value="Quán phở cuối phố">
+    <label for="script">Dán kịch bản — ghi [CẢNH ...] để mở cảnh mới, thoại ghi “Tên: lời thoại”</label>
+    <textarea id="script">[CẢNH Quán phở buổi sáng]
+Bà Tư: Sáng nay phở ngon lắm, con ăn thử một bát đi.
+Minh: Con chỉ ghé mua mang về, mẹ con đang đợi ở nhà.
+Bà Tư: Mang về thì nhớ dặn mẹ ăn lúc còn nóng.
+[CẢNH Con hẻm sau quán]
+Lan: Anh Minh, sao anh đứng đây lâu vậy?
+Minh: Anh đang nghĩ, hay mình mở thêm một quán nhỏ ở đầu hẻm?</textarea>
+    <div class="row">
+      <button class="btn" id="btnBuild">Tách cảnh &amp; làm phân cảnh</button>
+      <button class="btn2" id="btnSample">Nạp truyện mẫu</button>
+      <button class="btnGhost" id="btnClear">Xoá</button>
+    </div>
+    <div class="stat" id="stats"></div>
+    <div class="freeBox"><b>🎬 TỰ ĐỘNG LÀM PHIM — bấm 1 nút là xong (miễn phí 0 đồng):</b> tự tách cảnh → xếp shot theo thứ tự → vẽ ảnh từng shot bằng Canvas → nghe thử từng shot bằng giọng hệ thống → cắt ghép đúng thời lượng từng shot, chuyển cảnh mờ 0.5s giữa các shot, chữ thoại + khung TikTok dọc 9:16 mặc định. Có HT API local thì app gọi <code>POST /auto-film</code> để lấy kế hoạch; server tắt thì tự làm bằng logic trong trình duyệt, không lỗi. <b>Giới hạn:</b> file .webm xuất ra có hình + chữ thoại + khung viền, <b>chưa có tiếng lồng trong file</b> (giọng hệ thống chỉ nghe thử được, trình duyệt không ghi được vào file); nhạc nền là nhạc tự tạo bằng Web Audio (nốt sine đơn giản, không phải nhạc bản quyền) — trình duyệt không có AudioContext thì file xuất <b>chưa có nhạc nền</b>; hình là chibi vẽ bằng Canvas, không phải ảnh AI thật.</div>
+    <div class="row">
+      <button class="btn" id="btnAutoFilm">🎬 Tự động làm phim</button>
+    </div>
+    <p class="meta" id="autoFilmStatus">Chưa chạy tự động làm phim — dán kịch bản rồi bấm nút trên.</p>
+    <p class="note">Mọi thứ chỉ lưu trong máy của anh (localStorage). Không gửi kịch bản đi đâu.</p>
+  </section>
+
+  <section class="panel" id="tab-shots" hidden>
+    <div class="row">
+      <button class="btnGhost" id="btnPrevShot">◀ Shot trước</button>
+      <button class="btnGhost" id="btnNextShot">Shot sau ▶</button>
+    </div>
+    <div id="shotList"></div>
+  </section>
+
+  <section class="panel" id="tab-stage" hidden>
+    <h2>Sân khấu 3D nhẹ — xem trước phối cảnh</h2>
+    <p class="note">Khung dưới là sân khấu nhìn từ trên xuống (kéo chấm tròn để xếp vị trí). Khung phối cảnh vẽ nhân vật to dần khi lại gần máy quay, theo đúng góc máy của shot đang chọn — nhẹ, chạy ngay trên điện thoại, không cần thư viện 3D ngoài.</p>
+    <canvas id="stage" width="720" height="300"></canvas>
+    <canvas id="stage3d" width="720" height="300"></canvas>
+    <label for="stageBgSel">Nền sân khấu 3D cho shot đang chọn</label>
+    <select id="stageBgSel"><option value="">Nền vẽ Canvas (mặc định)</option></select>
+    <label for="stageBgFile">Ảnh nền Blender (ảnh render PNG/JPG từ Blender, chọn file trên máy anh)</label>
+    <input type="file" id="stageBgFile" accept="image/*">
+    <p class="note" id="stageBgNote">Chưa có ảnh Blender sẵn trong thư mục <code>assets/blender/</code> — đang dùng nền vẽ Canvas, không lỗi. Muốn dùng ảnh render Blender làm nền thì xuất ảnh từ Blender rồi chọn file ở trên; ảnh được lưu vào dự án (.json) theo từng shot.</p>
+    <label for="camSel">Góc máy shot đang chọn</label>
+    <select id="camSel"><option>Toàn cảnh</option><option>Trung cảnh</option><option>Cận cảnh</option><option>Cận mặt</option></select>
+    <div class="row"><button class="btn" id="btnApplyStage">Áp vị trí + góc máy</button></div>
+    <p class="meta" id="stageInfo"></p>
+  </section>
+
+  <section class="panel" id="tab-export" hidden>
+    <div class="freeBox"><b>MIỄN PHÍ 0 ĐỒNG — dùng ngay, không cần key:</b> nghe thử lồng tiếng bằng giọng đọc có sẵn trong máy, vẽ ảnh từng shot bằng Canvas, xem trình chiếu rồi xuất video .webm về máy. Video xuất ra có hình + chữ thoại, <b>chưa có tiếng lồng trong file</b> (trình duyệt không cho ghi âm giọng hệ thống) — muốn video có tiếng thật thì bật API trả phí ở tab 5, hoặc lồng tiếng riêng rồi ghép sau.</div>
+    <div class="frameBox"><b>KHUNG HÌNH CHUYÊN NGHIỆP:</b> chọn mẫu khung cho toàn phim, bật khung an toàn để thấy chữ nào sẽ bị nút app che. Khung áp ngay vào xem thử và video xuất ra.
+    <label for="framePreset">Mẫu khung</label>
+    <select id="framePreset">
+      <option value="dien-anh">Điện ảnh — 2.39:1 CinemaScope (YouTube ngang)</option>
+      <option value="tiktok" selected>TikTok dọc — 9:16 (mặc định)</option>
+      <option value="youtube">YouTube ngang — 16:9</option>
+      <option value="vuong">Vuông — 1:1 (Facebook / Instagram)</option>
+      <option value="reels">Reels — 9:16 (Instagram / Facebook)</option>
+      <option value="thumbnail">Thumbnail — 16:9 ảnh bìa YouTube</option>
+    </select>
+    <p class="meta" id="frameInfo"></p>
+    <div class="row">
+      <label style="flex:1"><input type="checkbox" id="frameLetterbox" style="width:auto"> Vạch đen letterbox (chỉ mẫu Điện ảnh)</label>
+      <label style="flex:1"><input type="checkbox" id="frameShowSafe" style="width:auto" checked> Hiện khung an toàn khi xem thử</label>
+    </div>
+    <div class="row">
+      <label style="flex:1"><input type="checkbox" id="frameWatermark" style="width:auto" checked> Watermark tên kênh</label>
+      <label style="flex:1"><input type="checkbox" id="frameRounded" style="width:auto"> Bo góc khung</label>
+    </div>
+    <div class="row">
+      <label style="flex:1">Tên kênh <input type="text" id="frameChannel" value="TTH" maxlength="30"></label>
+      <label style="flex:1">Màu viền <input type="color" id="frameBorderColor" value="#000000"></label>
+      <label style="flex:1">Dày viền <span id="frameBorderVal">0</span>px<input type="range" id="frameBorderPx" min="0" max="24" step="1" value="0"></label>
+    </div>
+    <p class="note">Khung an toàn: vạch xanh lá = hành động (93%), vạch vàng = chữ/logo (90%), vạch đỏ = vùng app TikTok/Reels che (nút + caption). Chữ và logo phải nằm trong vạch vàng; mặt và hành động chính nằm trong vạch xanh lá. Khi xuất video, khung an toàn tự tắt — chỉ còn viền + watermark trong file.</p>
+    </div>
+    <label for="freeVoice">Giọng đọc miễn phí (giọng tiếng Việt trong máy anh)</label>
+    <select id="freeVoice"><option value="">Tự chọn giọng tiếng Việt (nếu máy có)</option></select>
+    <div class="row">
+      <label style="flex:1">Tốc độ đọc <span id="freeRateVal">1.0</span><input type="range" id="freeRate" min="0.5" max="1.5" step="0.1" value="1"></label>
+      <label style="flex:1">Cao độ <span id="freePitchVal">1.0</span><input type="range" id="freePitch" min="0.5" max="1.5" step="0.1" value="1"></label>
+    </div>
+    <div class="row">
+      <button class="btn" id="btnPlay">▶ Xem thử trình chiếu</button>
+      <button class="btn2" id="btnSpeakAll">🔊 Nghe thử toàn phim (miễn phí)</button>
+      <button class="btn" id="btnExportFree">⬇ Xuất video miễn phí (.webm)</button>
+      <button class="btn" id="btnExportAuto">🎬 Xuất phim tự động (.webm)</button>
+      <button class="btnGhost" id="btnStopSpeak">Dừng đọc</button>
+    </div>
+    <p class="meta" id="autoFilmStatusExport">Xuất phim tự động: dùng kế hoạch /auto-film (mờ 0.5s giữa các shot, khung TikTok dọc 9:16). File .webm có hình + chữ thoại + khung viền + nhạc nền tự tạo (nếu trình duyệt có AudioContext); <b>chưa có tiếng lồng trong file</b> — giọng hệ thống chỉ nghe thử được.</p>
+    <p class="meta" id="freeStatus"></p>
+    <div class="row">
+      <button class="btn2" id="btnSave">Lưu dự án</button>
+      <button class="btnGhost" id="btnDownload">Tải file .json</button>
+      <button class="btnGhost" id="btnPrompts">Copy prompt các shot</button>
+    </div>
+    <p class="meta" id="exportInfo"></p>
+    <canvas id="preview" width="540" height="960"></canvas>
+    <label for="importFile">Mở lại dự án (.json đã xuất)</label>
+    <input type="file" id="importFile" accept=".json,application/json">
+  </section>
+
+  <section class="panel" id="tab-api" hidden>
+    <div class="freeBox"><b>Chế độ hiện tại: MIỄN PHÍ 0 ĐỒNG</b> — không cần key, không tốn tiền. API trả phí bên dưới đang <b>tắt mặc định</b>.</div>
+    <div class="frameBox"><b>HT API local (miễn phí, của riêng anh):</b> API chạy trong máy anh, không key, không tốn tiền. Bật server rồi tick ô dưới, app sẽ gọi HT API để tách shot và lấy prompt. Server tắt thì app tự làm bằng logic trong trình duyệt, không lỗi.
+    <label><input type="checkbox" id="htApiToggle" style="width:auto"> Dùng HT API local khi có</label>
+    <label for="htApiUrl">Địa chỉ HT API</label>
+    <input id="htApiUrl" type="text" value="http://127.0.0.1:8765" autocomplete="off">
+    <div class="row"><button class="btn2" id="btnCheckHtApi">Kiểm tra kết nối HT API</button></div>
+    <p class="meta" id="statusHtApi"></p>
+    <p class="note">Bật server: trong Termux chạy <code>cd ~/ht-api &amp;&amp; sh run.sh</code> (chạy nền, giữ máy thức — đừng tắt cửa sổ Termux). Dừng: <code>sh stop.sh</code>. Hướng dẫn đầy đủ trong <code>ht-api/HUONG-DAN.md</code>.</p>
+    </div>
+    <label><input type="checkbox" id="paidToggle" style="width:auto"> Bật API trả phí (MiniMax / BytePlus) — chỉ bật khi anh tự quyết, anh tự nhập key và tự trả phí cho nhà cung cấp</label>
+    <p class="meta" id="paidStatus">API trả phí đang tắt. Các nút Tạo ảnh / Tạo video / Lồng tiếng bằng API sẽ báo rõ là đang tắt.</p>
+    <div class="warn"><b>Key chỉ lưu trong máy anh</b> (localStorage), không gửi đi đâu ngoài gọi trực tiếp tới nhà cung cấp anh chọn. Không chia sẻ key cho ai. Xoá key bất cứ lúc nào bằng nút “Xoá key”. Phí tạo ảnh/video/lồng tiếng do nhà cung cấp tính theo tài khoản của anh — xem giá trong console của họ trước khi tạo hàng loạt.</div>
+    <p class="note">Lấy key ở đâu: MiniMax — platform.minimax.io → User Center → API Keys. BytePlus — console.byteplus.com → ModelArk → API Key Management (cần kích hoạt model Seedream/Seedance và nạp tiền theo yêu cầu của họ). VieNeu — không có key cloud, chạy server VieNeu trên PC rồi nhập URL server bên dưới.</p>
+    <label for="imgProvider">Ảnh + Video dùng nhà cung cấp nào</label>
+    <select id="imgProvider"><option value="minimax">MiniMax (Hailuo) — mặc định</option><option value="byteplus">BytePlus (Seedream / Seedance)</option></select>
+    <label for="keyMinimax">Key MiniMax</label>
+    <input id="keyMinimax" type="password" placeholder="Dán key MiniMax vào đây" autocomplete="off">
+    <div class="row">
+      <button class="btn2" id="btnCheckMinimax">Kiểm tra key MiniMax</button>
+      <button class="btnGhost" id="btnDelMinimax">Xoá key MiniMax</button>
+    </div>
+    <p class="meta" id="statusMinimax"></p>
+    <label for="keyByteplus">Key BytePlus (ModelArk)</label>
+    <input id="keyByteplus" type="password" placeholder="Dán key BytePlus vào đây" autocomplete="off">
+    <div class="row">
+      <button class="btn2" id="btnCheckByteplus">Kiểm tra key BytePlus</button>
+      <button class="btnGhost" id="btnDelByteplus">Xoá key BytePlus</button>
+    </div>
+    <p class="meta" id="statusByteplus"></p>
+    <label for="ttsProvider">Lồng tiếng dùng giọng nào</label>
+    <select id="ttsProvider"><option value="minimax">MiniMax TTS — giọng hệ thống (nhập voice_id bên dưới)</option><option value="vieneu">VieNeu-TTS local — server trên PC của anh</option></select>
+    <label for="ttsVoice">Voice_id MiniMax (gõ tay theo thư viện giọng trong tài khoản anh)</label>
+    <input id="ttsVoice" type="text" placeholder="vd: male-qn-qingse" autocomplete="off">
+    <label for="vieneuUrl">URL server VieNeu (chỉ khi chọn VieNeu)</label>
+    <input id="vieneuUrl" type="text" placeholder="vd: http://192.168.1.10:8000" autocomplete="off">
+    <label for="vieneuVoice">Giọng VieNeu (tên giọng có sẵn, vd: Trúc Ly)</label>
+    <input id="vieneuVoice" type="text" placeholder="Trúc Ly" autocomplete="off">
+    <div class="row">
+      <button class="btn2" id="btnCheckVieneu">Kiểm tra server VieNeu</button>
+      <button class="btnGhost" id="btnDelVieneu">Xoá VieNeu</button>
+    </div>
+    <p class="meta" id="statusVieneu"></p>
+    <div class="row"><button class="btn" id="btnSaveKeys">Lưu cài đặt API</button></div>
+    <p class="meta" id="statusKeys"></p>
+    <p class="note">Nếu bấm tạo mà báo “Không gọi được tới nhà cung cấp (mất mạng hoặc trình duyệt chặn CORS)”: API của MiniMax/BytePlus là API server, trình duyệt có thể chặn gọi trực tiếp. Bấm nút “Copy lệnh curl” ở từng shot rồi chạy trong Termux là được — key vẫn chỉ nằm trên máy anh.</p>
+  </section>
+</main>
+<footer>HT Story Studio v0.7.0 · HT API local miễn phí · Khung viền chuyên nghiệp · Tự động làm phim 1 chạm · Miễn phí 0 đồng mặc định · Tự viết từ đầu cho Hiển · Không dùng code, thư viện hay tài nguyên của bên nào khác.</footer>
+<script src="frames.js"></script>
+<script src="free.js"></script>
+<script src="api.js"></script>
+<script src="ht-api.js"></script>
+<script src="app.js"></script>
+<script>
+(function(){
+  "use strict";
+  var H = window.HTStory;
+  var FRM = window.HTStoryFrames;
+  var FR = window.HTStoryFree;
+  // ---- Khung hình chuyên nghiệp (v0.5.0) ----
+  function framePrefs(){
+    try{ return JSON.parse(localStorage.getItem("htStoryFrame") || "{}"); }catch(e){ return {}; }
+  }
+  function saveFramePrefs(o){ try{ localStorage.setItem("htStoryFrame", JSON.stringify(o)); }catch(e){} }
+  function collectFrameOpts(){
+    var base = FRM ? FRM.validateFrameOpts(framePrefs()) : H.defaultFrame();
+    return {
+      preset: $("framePreset").value || base.preset,
+      letterbox: $("frameLetterbox").checked,
+      borderColor: $("frameBorderColor").value || "#000000",
+      borderPx: parseInt($("frameBorderPx").value, 10) || 0,
+      showSafe: $("frameShowSafe").checked,
+      watermark: $("frameWatermark").checked,
+      channelName: $("frameChannel").value.trim() || "TTH",
+      rounded: $("frameRounded").checked
+    };
+  }
+  function syncFrameControls(o){
+    var v = FRM ? FRM.validateFrameOpts(o) : o;
+    $("framePreset").value = v.preset;
+    $("frameLetterbox").checked = !!v.letterbox;
+    $("frameBorderColor").value = v.borderColor;
+    $("frameBorderPx").value = v.borderPx;
+    $("frameBorderVal").textContent = v.borderPx;
+    $("frameShowSafe").checked = v.showSafe !== false;
+    $("frameWatermark").checked = v.watermark !== false;
+    $("frameChannel").value = v.channelName;
+    $("frameRounded").checked = !!v.rounded;
+    if (FRM) {
+      var p = FRM.getPreset(v.preset);
+      $("frameInfo").textContent = p.name + " — tỉ lệ " + (p.ratio === 9/16 ? "9:16" : p.ratio === 16/9 ? "16:9" : p.ratio === 1 ? "1:1" : "2.39:1") + " · " + p.platform + " · " + p.note;
+    }
+  }
+  function applyFrameChange(){
+    if(!project) return;
+    project.frame = FRM ? FRM.validateFrameOpts(collectFrameOpts()) : collectFrameOpts();
+    saveFramePrefs(project.frame);
+    try{ localStorage.setItem("htStoryDraft", JSON.stringify(project)); }catch(e){}
+    syncFrameControls(project.frame);
+    renderExport();
+  }
+  function effFrame(shot){
+    if(!project) return FRM ? FRM.defaultFrameOpts() : H.defaultFrame();
+    return FRM ? FRM.effectiveFrame(project, shot) : project.frame;
+  }
+  var project = null, cur = 0, playing = false, timer = null;
+  var $ = function(id){ return document.getElementById(id); };
+  var SAMPLE = "[CẢNH Quán phở buổi sáng]\nBà Tư: Sáng nay phở ngon lắm, con ăn thử một bát đi.\nMinh: Con chỉ ghé mua mang về, mẹ con đang đợi ở nhà.\n[CẢNH Con hẻm sau quán]\nLan: Anh Minh, sao anh đứng đây lâu vậy?\nMinh: Anh đang nghĩ, hay mình mở thêm một quán nhỏ ở đầu hẻm?";
+  function show(tab){
+    document.querySelectorAll(".tab").forEach(function(b){ b.classList.toggle("on", b.dataset.tab===tab); });
+    ["script","shots","stage","export","api"].forEach(function(t){ $("tab-"+t).hidden = (t!==tab); });
+    if(tab==="shots") renderShots(); if(tab==="stage") drawStage(); if(tab==="export") renderExport();
+  }
+  document.querySelectorAll(".tab").forEach(function(b){ b.addEventListener("click", function(){ show(b.dataset.tab); }); });
+  function build(){
+    project = H.makeProject($("projName").value, $("script").value);
+    cur = 0;
+    var saved = framePrefs();
+    if (saved && saved.preset) project.frame = FRM ? FRM.validateFrameOpts(saved) : saved;
+    var err = H.validateProject(project);
+    $("stats").innerHTML = "<span class='chip'>"+project.scenes.length+" cảnh</span><span class='chip'>"+project.shots.length+" shot</span><span class='chip'>Dài khoảng "+H.fmtTime(project.totalSeconds)+"</span>" + (err ? "<span class='chip'>⚠ "+err+"</span>" : "<span class='chip'>✓ Dự án hợp lệ</span>");
+    try{ localStorage.setItem("htStoryDraft", JSON.stringify(project)); }catch(e){}
+    renderShots();
+  }
+  function shotMedia(s){
+    var h = "";
+    if(s.freeImageUrl) h += "<img src='"+s.freeImageUrl+"' alt='Ảnh miễn phí "+s.id+"' style='width:100%;border-radius:10px;margin-top:8px'>";
+    if(s.imageUrl) h += "<img src='"+s.imageUrl+"' alt='Ảnh "+s.id+"' style='width:100%;border-radius:10px;margin-top:8px'>";
+    if(s.videoUrl) h += "<video src='"+s.videoUrl+"' controls playsinline style='width:100%;border-radius:10px;margin-top:8px'></video><p class='meta'><a href='"+s.videoUrl+"' target='_blank' rel='noopener'>Tải video (link hết hạn sau 24 giờ)</a></p>";
+    if(s.audioUrl) h += "<audio src='"+s.audioUrl+"' controls style='width:100%;margin-top:8px'></audio>";
+    return h;
+  }
+  function renderShots(){
+    if(!project){ $("shotList").innerHTML = "<p class='note'>Bấm “Tách cảnh &amp; làm phân cảnh” ở tab 1 trước.</p>"; return; }
+    $("shotList").innerHTML = project.shots.map(function(s,i){
+      var fopts = FRM ? FRM.PRESETS.map(function(p){ return "<option value='"+p.id+"'"+(s.frame===p.id?" selected":"")+">"+p.name+"</option>"; }).join("") : "";
+      return "<div class='shot'><b>"+s.id+" · "+s.sceneTitle+" · "+s.camera+"</b><p><b>"+s.who+":</b> "+s.text+"</p><div class='meta'>"+s.seconds+" giây · vị trí diễn viên ("+s.actorX+", "+s.actorY+") · "+H.fmtTime(s.seconds)+"</div>"
+        + "<label>Khung riêng cho shot này <select data-frame='"+i+"'><option value=''>Theo khung dự án</option>"+fopts+"</select></label>"
+        + "<div class='row'><button class='btn2' data-free='speak' data-i='"+i+"'>🔊 Nghe thử (miễn phí)</button><button class='btn2' data-free='draw' data-i='"+i+"'>🎨 Vẽ ảnh miễn phí</button><button class='btn2' data-ai='img' data-i='"+i+"'>Tạo ảnh (trả phí)</button><button class='btn' data-ai='vid' data-i='"+i+"'>Tạo video (trả phí)</button><button class='btn2' data-ai='tts' data-i='"+i+"'>Lồng tiếng (trả phí)</button><button class='btnGhost' data-ai='curl' data-i='"+i+"'>Copy lệnh curl</button><button class='btnGhost' data-ai='cancel' data-i='"+i+"'>Huỷ</button></div>"
+        + "<p class='meta' data-status='"+i+"'>"+(s.aiStatus || "Chưa tạo bằng AI.")+"</p>" + shotMedia(s) + "</div>";
+    }).join("");
+    document.querySelectorAll("#shotList [data-frame]").forEach(function(sel){
+      sel.addEventListener("change", function(){
+        var i = parseInt(sel.dataset.frame, 10);
+        project.shots[i].frame = sel.value || null;
+        try{ localStorage.setItem("htStoryDraft", JSON.stringify(project)); }catch(e){}
+      });
+    });
+    document.querySelectorAll("#shotList [data-free]").forEach(function(b){
+      b.addEventListener("click", function(){
+        var i = parseInt(b.dataset.i, 10);
+        if(b.dataset.free==="speak") speakShot(i); else if(b.dataset.free==="draw") drawFreeShot(i);
+      });
+    });
+    document.querySelectorAll("#shotList [data-ai]").forEach(function(b){
+      b.addEventListener("click", function(){
+        var i = parseInt(b.dataset.i, 10), kind = b.dataset.ai;
+        if(kind==="img") runImage(i); else if(kind==="vid") runVideo(i);
+        else if(kind==="tts") runTts(i); else if(kind==="curl") copyCurl(i);
+        else if(kind==="cancel") cancelShot(i);
+      });
+    });
+  }
+  function drawStage(){
+    var c = $("stage"), ctx = c.getContext("2d"); if(!ctx) return;
+    ctx.clearRect(0,0,c.width,c.height);
+    ctx.fillStyle = "#123f31"; ctx.fillRect(0,0,c.width,c.height);
+    ctx.strokeStyle = "#2ec4b6"; ctx.lineWidth = 2; ctx.strokeRect(20,20,c.width-40,c.height-40);
+    ctx.fillStyle = "#9fb0bd"; ctx.font = "20px sans-serif"; ctx.fillText("SÂN KHẤU — nhìn từ trên xuống", 30, 52);
+    if(!project || !project.shots.length) return;
+    var s = project.shots[cur] || project.shots[0];
+    var x = 20 + (s.actorX/100)*(c.width-40), y = 20 + (s.actorY/100)*(c.height-40);
+    ctx.beginPath(); ctx.arc(x, y, 26, 0, Math.PI*2); ctx.fillStyle = "#ffb703"; ctx.fill();
+    ctx.fillStyle = "#111"; ctx.font = "bold 20px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText((s.who||"?").slice(0,1), x, y+7); ctx.textAlign = "left";
+    ctx.fillStyle = "#f2f5f7"; ctx.fillText(s.who+" — "+s.id+" — "+s.camera, 30, c.height-24);
+    $("stageInfo").textContent = "Shot đang chọn: "+s.id+" · "+s.who+" · vị trí ("+s.actorX+", "+s.actorY+")";
+  }
+  var dragging = false;
+  $("stage").addEventListener("pointerdown", function(e){ dragging = true; moveStage(e); });
+  $("stage").addEventListener("pointermove", function(e){ if(dragging) moveStage(e); });
+  $("stage").addEventListener("pointerup", function(){ dragging = false; });
+  function moveStage(e){
+    if(!project || !project.shots.length) return;
+    var r = $("stage").getBoundingClientRect(), s = project.shots[cur];
+    s.actorX = Math.max(0, Math.min(100, Math.round((e.clientX-r.left)/r.width*100)));
+    s.actorY = Math.max(0, Math.min(100, Math.round((e.clientY-r.top)/r.height*100)));
+    drawStage();
+  }
+  // Xem thử 1 shot: vẽ bằng Canvas miễn phí theo đúng mẫu khung đang chọn.
+  // forExport=true: dùng kích thước khung dự án cho mọi shot (giữ stream ghi
+  // video không đổi cỡ giữa chừng) và TẮT khung an toàn — file xuất chỉ còn
+  // viền + watermark. Xem thử thường thì hiện khung an toàn theo cài đặt.
+  function drawPreview(i, forExport){
+    var c = $("preview"), ctx = c.getContext("2d"); if(!ctx || !project) return;
+    var s = project.shots[i % project.shots.length];
+    var eff = forExport ? (FRM ? FRM.validateFrameOpts(project.frame) : project.frame) : effFrame(s);
+    if (FRM && window.HTStoryFree) {
+      var size = FRM.frameCanvasSize(eff.preset, eff, 960);
+      if (c.width !== size.width || c.height !== size.height) { c.width = size.width; c.height = size.height; }
+      c.style.borderRadius = eff.rounded ? "18px" : "12px";
+      var frameForDraw = {}; for (var k in eff) frameForDraw[k] = eff[k];
+      if (forExport) frameForDraw.showSafe = false;
+      window.HTStoryFree.drawFreeFrame(ctx, s, { width: size.width, height: size.height, frame: frameForDraw });
+      return;
+    }
+    ctx.fillStyle = "#274156"; ctx.fillRect(0,0,c.width,c.height);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 34px sans-serif"; ctx.textAlign = "center"; ctx.fillText(s.who+" — "+s.camera, c.width/2, 560);
+    ctx.textAlign = "left";
+  }
+  function wrap(ctx, text, x, y, maxW, lh){
+    var words = String(text).split(" "), line = "";
+    for(var i=0;i<words.length;i++){ var t = line ? line+" "+words[i] : words[i];
+      if(ctx.measureText(t).width > maxW && line){ ctx.fillText(line, x, y); line = words[i]; y += lh; } else line = t; }
+    ctx.fillText(line, x, y);
+  }
+  function renderExport(){
+    if(!project) return;
+    var fp = FRM ? FRM.getPreset(project.frame && project.frame.preset) : null;
+    $("exportInfo").textContent = project.name+" — "+project.shots.length+" shot · dài khoảng "+H.fmtTime(project.totalSeconds)+" · "+project.scenes.length+" cảnh." + (fp ? " · Khung: "+fp.name+" ("+(fp.ratio === 9/16 ? "9:16" : fp.ratio === 16/9 ? "16:9" : fp.ratio === 1 ? "1:1" : "2.39:1")+") — "+fp.platform+"." : "");
+    syncFrameControls(project.frame);
+    drawPreview(cur);
+  }
+  // ---- API: ảnh / video / lồng tiếng (key chỉ trong máy anh) ----
+  var AI = window.HTStoryAI;
+  var pollCtl = {}; // shotId -> AbortController
+  function prefs(){
+    try{ return JSON.parse(localStorage.getItem("htStoryApiPrefs") || "{}"); }catch(e){ return {}; }
+  }
+  function savePrefs(p){ try{ localStorage.setItem("htStoryApiPrefs", JSON.stringify(p)); }catch(e){} }
+  // Cổng chặn API trả phí: mặc định TẮT, chỉ chạy khi anh bật ở tab 5.
+  var F = window.HTStoryFree;
+  function paidOn(){ return F ? F.isPaidEnabled(prefs()) : false; }
+  function gatePaid(){
+    if(paidOn()) return true;
+    alert(F ? F.paidGateMessage() : "API trả phí đang tắt.");
+    return false;
+  }
+  function updatePaidUI(){
+    var t = $("paidToggle"); if(!t) return;
+    t.checked = paidOn();
+    $("paidStatus").textContent = paidOn() ? "API trả phí đang BẬT — tạo ảnh/video/lồng tiếng bằng API sẽ tốn phí theo tài khoản của anh." : "API trả phí đang tắt. Các nút Tạo ảnh / Tạo video / Lồng tiếng bằng API sẽ báo rõ là đang tắt.";
+  }
+  // ---- MIỄN PHÍ 0 đồng: giọng đọc có sẵn trong máy + vẽ Canvas ----
+  function freeVoiceSettings(){
+    var v = $("freeVoice") ? $("freeVoice").value : "";
+    return { voiceName: v, rate: parseFloat($("freeRate").value || "1"), pitch: parseFloat($("freePitch").value || "1") };
+  }
+  function speakText(text){
+    var st;
+    try{ st = F.speechSettings(text, freeVoiceSettings()); }catch(e){ alert(e.message); return false; }
+    // 1. TTS native Android (APK): WebView không có Web Speech nên đây là
+    // đường đọc chính trong app. Cầu HTAndroidTTS do MainActivity chèn.
+    if(F.nativeTtsAvailable(window)){
+      try{ F.stopNativeTts(window); }catch(e){}
+      if("speechSynthesis" in window){ try{ window.speechSynthesis.cancel(); }catch(e){} }
+      if(F.nativeTtsCall(window, st.text, st)) return true;
+      // Native trả false (TTS chưa sẵn sàng / máy thiếu giọng Việt) -> rơi
+      // xuống Web Speech bên dưới, nếu có.
+    }
+    // 2. Web Speech (Chrome trên điện thoại).
+    if(!("speechSynthesis" in window)){ alert("Máy này chưa có giọng đọc miễn phí. Trong app: cần giọng tiếng Việt — vào Cài đặt Android > Hệ thống > Ngôn ngữ và nhập liệu > Chuyển văn bản thành giọng nói, chọn Google TTS và tải giọng Tiếng Việt. Hoặc mở app bằng Chrome trên điện thoại."); return false; }
+    window.speechSynthesis.cancel();
+    var voices = window.speechSynthesis.getVoices() || [];
+    var picked = F.pickVoice(voices, "vi") || null;
+    var chosen = st.voiceName ? (voices.filter(function(v){ return v.name === st.voiceName; })[0] || picked) : picked;
+    F.splitSpeech(st.text, 180).forEach(function (part){
+      var u = new SpeechSynthesisUtterance(part);
+      u.lang = st.lang; u.rate = st.rate; u.pitch = st.pitch;
+      if(chosen) u.voice = chosen;
+      window.speechSynthesis.speak(u);
+    });
+    return true;
+  }
+  function speakShot(i){
+    var s = needProject(i); if(!s) return;
+    if(speakText(s.who + ": " + s.text)) setShotStatus(i, "Đang đọc miễn phí bằng giọng trong máy (không tốn tiền).");
+  }
+  function drawFreeShot(i){
+    var s = needProject(i); if(!s) return;
+    var eff = effFrame(s);
+    var size = FRM ? FRM.frameCanvasSize(eff.preset, eff, 960) : { width: 540, height: 960 };
+    var c = document.createElement("canvas"); c.width = size.width; c.height = size.height;
+    var ctx = c.getContext("2d"); if(!ctx){ setShotStatus(i, "Trình duyệt này không vẽ được Canvas."); return; }
+    var frameForDraw = {}; for (var k in eff) frameForDraw[k] = eff[k];
+    frameForDraw.showSafe = false; // ảnh xuất ra không mang vạch hướng dẫn
+    F.drawFreeFrame(ctx, s, { width: size.width, height: size.height, frame: frameForDraw });
+    try{ s.freeImageUrl = c.toDataURL("image/png"); }catch(e){ setShotStatus(i, "Không xuất được ảnh: " + e.message); return; }
+    setShotStatus(i, "Đã vẽ ảnh miễn phí (Canvas, 0 đồng) — khung " + (FRM ? FRM.getPreset(eff.preset).name : eff.preset) + ".");
+    try{ localStorage.setItem("htStoryDraft", JSON.stringify(project)); }catch(e){}
+    renderShots();
+  }
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  async function exportFreeVideo(){
+    if(!project || !project.shots.length){ alert("Làm phân cảnh trước đã."); return; }
+    var c = $("preview");
+    if(!("MediaRecorder" in window) || !c.captureStream){ alert("Trình duyệt này không xuất được video miễn phí (thiếu MediaRecorder). Thử mở bằng Chrome trên điện thoại."); return; }
+    var mime = F.pickRecorderMime(function(m){ try{ return MediaRecorder.isTypeSupported(m); }catch(e){ return false; } });
+    var stream = c.captureStream(30);
+    var rec;
+    try{ rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
+    catch(e){ alert("Không tạo được MediaRecorder: " + e.message); return; }
+    var chunks = [];
+    rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); };
+    var done = new Promise(function(res){ rec.onstop = res; });
+    $("freeStatus").textContent = "Đang ghi video miễn phí… đừng thoát trang.";
+    $("btnExportFree").disabled = true;
+    rec.start(250);
+    for(var i = 0; i < project.shots.length; i++){
+      drawPreview(i, true); // xuất thật: khung dự án, tắt khung an toàn
+      $("freeStatus").textContent = "Đang ghi shot " + (i+1) + "/" + project.shots.length + " (" + project.shots[i].id + ")…";
+      await sleep(Math.max(1000, (project.shots[i].seconds || 2) * 1000));
+    }
+    rec.stop(); await done;
+    $("btnExportFree").disabled = false;
+    var blob = new Blob(chunks, { type: mime || "video/webm" });
+    if(!blob.size){ $("freeStatus").textContent = "Ghi xong nhưng file rỗng — thử lại."; return; }
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = F.exportFileName(project.name || "phim", new Date());
+    a.click();
+    $("freeStatus").textContent = "Đã xuất video miễn phí (.webm, " + Math.round(blob.size/1024) + " KB) — file đã tải về máy, 0 đồng. Lưu ý: video này chưa có tiếng lồng trong file.";
+  }
+  // ---- TỰ ĐỘNG LÀM PHIM v0.7.0 (1 chạm, miễn phí 0 đồng) ----
+  // Bấm 1 nút: lấy kế hoạch /auto-film (HT API nếu có, fallback local) ->
+  // ép khung TikTok dọc -> vẽ + nghe thử từng shot đúng thời lượng, mờ 0.5s
+  // giữa các shot. Xuất phim tự động: ghi .webm bằng MediaRecorder, mờ dần
+  // 0.5s đầu shot sau, nhạc nền Web Audio tự tạo nếu trình duyệt có
+  // AudioContext; file xuất CHƯA có tiếng lồng (giọng hệ thống không ghi được).
+  var autoPlan = null, autoRunning = false;
+  function setAutoStatus(msg){
+    var a = $("autoFilmStatus"); if(a) a.textContent = msg;
+    var b = $("autoFilmStatusExport"); if(b) b.textContent = "Xuất phim tự động: " + msg + " File .webm có hình + chữ thoại + khung viền + nhạc nền tự tạo (nếu trình duyệt có AudioContext); chưa có tiếng lồng trong file — giọng hệ thống chỉ nghe thử được.";
+  }
+  function drawFadeOverlay(alpha){
+    var c = $("preview"), ctx = c.getContext("2d"); if(!ctx || !alpha) return;
+    ctx.fillStyle = "rgba(0,0,0," + Math.max(0, Math.min(1, alpha)) + ")";
+    ctx.fillRect(0, 0, c.width, c.height);
+  }
+  function applyAutoPlan(plan, sourceLabel){
+    autoPlan = plan;
+    if(!project) return;
+    project.shots = plan.shots;
+    project.totalSeconds = plan.totalSeconds;
+    project.name = plan.name || project.name;
+    // Chế độ tự động: khung TikTok dọc mặc định cho toàn phim.
+    if (FRM) project.frame = FRM.validateFrameOpts(Object.assign({}, project.frame, { preset: "tiktok" }));
+    else project.frame = { preset: "tiktok" };
+    saveFramePrefs(project.frame);
+    try{ localStorage.setItem("htStoryDraft", JSON.stringify(project)); }catch(e){}
+    syncFrameControls(project.frame);
+    renderShots(); renderExport();
+    setAutoStatus("Kế hoạch " + sourceLabel + ": " + plan.shotCount + " shot · dài " + H.fmtTime(plan.totalSeconds) +
+      " (" + plan.totalSeconds + " giây) · mờ 0.5s giữa các shot, trừ shot đầu · khung TikTok dọc 9:16 · tên phim: " + plan.name + ".");
+  }
+  async function getAutoPlan(){
+    var p = htApiPrefs();
+    if (HTAPI && HTAPI.isEnabled(p)) {
+      try {
+        var r = await HTAPI.autoFilm(fetch, p, $("script").value, $("projName").value, "tiktok", 10000);
+        if (r && Array.isArray(r.shots) && r.shots.length) { r.source = "HT API local"; return r; }
+      } catch (e) { /* rơi xuống fallback local bên dưới */ }
+    }
+    var local = H.buildAutoFilmPlan($("projName").value, $("script").value, "tiktok");
+    local.source = "logic trong trình duyệt (HT API tắt/không gọi được)";
+    return local;
+  }
+  async function runAutoFilm(){
+    if(autoRunning) return;
+    build();
+    if(!project || !project.shots.length){ alert("Dán kịch bản trước đã."); return; }
+    autoRunning = true;
+    setAutoStatus("Đang làm kế hoạch tự động…");
+    try{
+      var plan = await getAutoPlan();
+      if(!plan.shots.length){ alert("Kịch bản trống — chưa có shot nào để làm phim."); autoRunning = false; return; }
+      applyAutoPlan(plan, plan.source || "tự động");
+      show("export");
+      for(var i = 0; i < project.shots.length; i++){
+        var s = project.shots[i];
+        setAutoStatus("Đang làm shot " + (i+1) + "/" + project.shots.length + " (" + s.id + " · " + s.who + " · " + s.seconds + " giây)…");
+        drawPreview(i);
+        if(i > 0){
+          // Mờ dần 0.5s đầu shot sau: 5 bước, mỗi bước sáng thêm 20%.
+          for(var step = 0; step <= 5; step++){
+            drawPreview(i);
+            drawFadeOverlay(1 - F.fadeAlpha(i, step * 0.1, 0.5));
+            await sleep(100);
+          }
+        }
+        speakShot(i);
+        await sleep(Math.max(1000, (s.seconds || 2) * 1000 - (i > 0 ? 500 : 0)));
+      }
+      setAutoStatus("Xong tự động làm phim: " + plan.shotCount + " shot · " + plan.totalSeconds + " giây · mờ 0.5s giữa các shot · khung TikTok dọc 9:16. Bấm “🎬 Xuất phim tự động (.webm)” ở tab 4 để tải file về máy (file chưa có tiếng lồng).");
+    }catch(e){
+      setAutoStatus("Tự động làm phim lỗi: " + e.message);
+    }
+    autoRunning = false;
+  }
+  async function exportAutoVideo(){
+    if(!project || !project.shots.length){ alert("Làm phân cảnh trước đã."); return; }
+    if(!autoPlan || !autoPlan.shots.length){
+      var plan = await getAutoPlan();
+      if(!plan.shots.length){ alert("Kịch bản trống — chưa có shot nào để xuất."); return; }
+      applyAutoPlan(plan, plan.source || "tự động");
+    }
+    var c = $("preview");
+    if(!("MediaRecorder" in window) || !c.captureStream){ alert("Trình duyệt này không xuất được video miễn phí (thiếu MediaRecorder). Thử mở bằng Chrome trên điện thoại."); return; }
+    var mime = F.pickRecorderMime(function(m){ try{ return MediaRecorder.isTypeSupported(m); }catch(e){ return false; } });
+    var stream = c.captureStream(30);
+    // Nhạc nền tự tạo bằng Web Audio (nốt sine đơn giản, không bản quyền).
+    // Không có AudioContext / tạo nhạc lỗi -> file xuất chưa có nhạc nền.
+    var music = null, musicNote = "chưa có nhạc nền trong file xuất";
+    try { music = F.startBackgroundMusic(window, project.totalSeconds); } catch (e) { music = null; }
+    var recStream = stream;
+    if(music && music.stream){
+      try{
+        var audioTracks = music.stream.getAudioTracks();
+        if(audioTracks.length) { recStream = new MediaStream(stream.getVideoTracks().concat(audioTracks)); musicNote = "có nhạc nền tự tạo bằng Web Audio"; }
+      }catch(e){}
+    }
+    var rec;
+    try{ rec = mime ? new MediaRecorder(recStream, { mimeType: mime }) : new MediaRecorder(recStream); }
+    catch(e){ if(music) music.stop(); alert("Không tạo được MediaRecorder: " + e.message); return; }
+    var chunks = [];
+    rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); };
+    var done = new Promise(function(res){ rec.onstop = res; });
+    $("freeStatus").textContent = "Đang ghi phim tự động… đừng thoát trang.";
+    $("btnExportAuto").disabled = true;
+    rec.start(250);
+    for(var i = 0; i < project.shots.length; i++){
+      drawPreview(i, true);
+      $("freeStatus").textContent = "Đang ghi shot " + (i+1) + "/" + project.shots.length + " (" + project.shots[i].id + ")…";
+      if(i > 0){
+        for(var step = 0; step <= 5; step++){
+          drawPreview(i, true);
+          drawFadeOverlay(1 - F.fadeAlpha(i, step * 0.1, 0.5));
+          await sleep(100);
+        }
+        await sleep(Math.max(500, (project.shots[i].seconds || 2) * 1000 - 500));
+      } else {
+        await sleep(Math.max(1000, (project.shots[i].seconds || 2) * 1000));
+      }
+    }
+    rec.stop(); await done;
+    if(music) music.stop();
+    $("btnExportAuto").disabled = false;
+    var blob = new Blob(chunks, { type: mime || "video/webm" });
+    if(!blob.size){ $("freeStatus").textContent = "Ghi xong nhưng file rỗng — thử lại."; return; }
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = F.exportFileName((project.name || "phim") + "-tu-dong", new Date());
+    a.click();
+    $("freeStatus").textContent = "Đã xuất phim tự động (.webm, " + Math.round(blob.size/1024) + " KB) — " + project.shots.length + " shot · " + project.totalSeconds + " giây · mờ 0.5s giữa các shot · khung TikTok dọc 9:16 · " + musicNote + ". Lưu ý: file này chưa có tiếng lồng trong file (giọng hệ thống chỉ nghe thử được).";
+  }
+  function loadFreeVoices(){
+    if(!("speechSynthesis" in window)) return;
+    var sel = $("freeVoice"); if(!sel) return;
+    var voices = window.speechSynthesis.getVoices() || [];
+    var vi = voices.filter(function(v){ return String(v.lang||"").toLowerCase().indexOf("vi") === 0; });
+    sel.innerHTML = "<option value=''>Tự chọn giọng tiếng Việt (nếu máy có)</option>" + vi.map(function(v){ return "<option value='" + v.name.replace(/'/g,"") + "'>" + v.name + " (" + v.lang + ")</option>"; }).join("");
+    if(!vi.length) sel.innerHTML = "<option value=''>Máy này chưa thấy giọng tiếng Việt — vẫn đọc được, giọng có thể không chuẩn</option>";
+  }
+  function getKeys(){ return AI.readKeys(localStorage); }
+  function setShotStatus(i, msg){
+    if(!project) return;
+    project.shots[i].aiStatus = msg;
+    var el = document.querySelector("[data-status='"+i+"']");
+    if(el) el.textContent = msg;
+  }
+  function needProject(i){
+    if(!project || !project.shots[i]){ alert("Làm phân cảnh trước đã."); return null; }
+    return project.shots[i];
+  }
+  async function runImage(i){
+    var s = needProject(i); if(!s) return;
+    if(!gatePaid()){ setShotStatus(i, F.paidGateMessage()); return; }
+    var p = prefs(), keys = getKeys(), prov = p.imgProvider || "minimax";
+    var key;
+    try{ key = AI.requireKey(keys, prov); }catch(e){ setShotStatus(i, "Lỗi: " + e.message); return; }
+    setShotStatus(i, "Đang tạo ảnh bằng " + AI.PROVIDERS[prov].label + "… (tốn phí theo tài khoản của anh)");
+    try{
+      var r = await AI.createImage(AI.defaultFetch(), prov, key, s);
+      s.imageUrl = r.url; setShotStatus(i, "Xong ảnh. Link hết hạn sau 24 giờ — tải về máy ngay.");
+      try{ localStorage.setItem("htStoryDraft", JSON.stringify(project)); }catch(e){}
+      renderShots();
+    }catch(e){ setShotStatus(i, "Lỗi tạo ảnh: " + e.message); }
+  }
+  async function runVideo(i){
+    var s = needProject(i); if(!s) return;
+    if(!gatePaid()){ setShotStatus(i, F.paidGateMessage()); return; }
+    var p = prefs(), keys = getKeys(), prov = p.imgProvider || "minimax";
+    var key;
+    try{ key = AI.requireKey(keys, prov); }catch(e){ setShotStatus(i, "Lỗi: " + e.message); return; }
+    var ctl = new AbortController(); pollCtl[s.id] = ctl;
+    setShotStatus(i, "Đang gửi task video (" + AI.PROVIDERS[prov].label + ")…");
+    try{
+      var t = await AI.createVideoTask(AI.defaultFetch(), prov, key, s, s.imageUrl || "");
+      setShotStatus(i, "Task video đã nhận (" + t.taskId + ") — đang chờ nhà cung cấp tạo, có thể mất vài phút…");
+      var done = await AI.pollVideoUntilDone(AI.defaultFetch(), prov, key, t.taskId, {
+        signal: ctl.signal,
+        onStatus: function(st){ setShotStatus(i, "Video đang " + st + " (task " + t.taskId + ")…"); }
+      });
+      if(done.failed){ setShotStatus(i, "Lỗi: " + (done.error || "tạo video thất bại.")); return; }
+      s.videoUrl = done.resultUrl; setShotStatus(i, "Xong video. Link hết hạn sau 24 giờ — tải về máy ngay.");
+      try{ localStorage.setItem("htStoryDraft", JSON.stringify(project)); }catch(e){}
+      renderShots();
+    }catch(e){ setShotStatus(i, "Lỗi tạo video: " + e.message); }
+    delete pollCtl[s.id];
+  }
+  async function runTts(i){
+    var s = needProject(i); if(!s) return;
+    if(!gatePaid()){ setShotStatus(i, F.paidGateMessage()); return; }
+    var p = prefs(), keys = getKeys();
+    setShotStatus(i, "Đang lồng tiếng…");
+    try{
+      if((p.ttsProvider || "minimax") === "vieneu"){
+        var r = await AI.createVieneuTts(AI.defaultFetch(), keys.vieneuUrl, s.text, keys.vieneuVoice || "Trúc Ly");
+        var blob = new Blob([r.value], { type: "audio/mpeg" });
+        s.audioUrl = URL.createObjectURL(blob);
+        setShotStatus(i, "Xong lồng tiếng VieNeu (giọng " + (keys.vieneuVoice || "Trúc Ly") + ").");
+      }else{
+        var key = AI.requireKey(keys, "minimax");
+        var a = await AI.createTts(AI.defaultFetch(), key, s.text, p.ttsVoice || AI.VOICE_DEFAULT);
+        if(a.kind === "url"){ s.audioUrl = a.value; }
+        else if(a.kind === "hex"){
+          var bytes = AI.hexToBytes(a.value);
+          s.audioUrl = URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
+        }else throw new Error("MiniMax TTS không trả audio.");
+        setShotStatus(i, "Xong lồng tiếng MiniMax (giọng " + (p.ttsVoice || AI.VOICE_DEFAULT) + ").");
+      }
+      try{ localStorage.setItem("htStoryDraft", JSON.stringify(project)); }catch(e){}
+      renderShots();
+    }catch(e){ setShotStatus(i, "Lỗi lồng tiếng: " + e.message); }
+  }
+  function cancelShot(i){
+    var s = needProject(i); if(!s) return;
+    if(pollCtl[s.id]){ pollCtl[s.id].abort(); setShotStatus(i, "Đã huỷ theo dõi task video."); }
+    else setShotStatus(i, "Không có task nào đang chạy ở shot này.");
+  }
+  function copyCurl(i){
+    var s = needProject(i); if(!s) return;
+    if(!gatePaid()){ setShotStatus(i, F.paidGateMessage()); return; }
+    var p = prefs(), keys = getKeys(), prov = p.imgProvider || "minimax";
+    var key;
+    try{ key = AI.requireKey(keys, prov); }catch(e){ alert(e.message); return; }
+    var cmd = AI.curlForVideo(prov, key, s, s.imageUrl || "");
+    if(navigator.clipboard) navigator.clipboard.writeText(cmd).then(function(){ alert("Đã copy lệnh curl tạo video. Dán vào Termux để chạy khi trình duyệt chặn CORS."); });
+    else alert(cmd);
+  }
+  function loadApiSettings(){
+    var k = getKeys(), p = prefs();
+    $("keyMinimax").value = k.minimax || "";
+    $("keyByteplus").value = k.byteplus || "";
+    $("paidToggle").checked = p.paidEnabled === true;
+    updatePaidUI();
+    $("imgProvider").value = p.imgProvider || "minimax";
+    $("ttsProvider").value = p.ttsProvider || "minimax";
+    $("ttsVoice").value = p.ttsVoice || AI.VOICE_DEFAULT;
+    $("vieneuUrl").value = k.vieneuUrl || "";
+    $("vieneuVoice").value = k.vieneuVoice || "Trúc Ly";
+    $("statusMinimax").textContent = k.minimax ? "Đã lưu key MiniMax (" + AI.maskKey(k.minimax) + ")." : "";
+    $("statusByteplus").textContent = k.byteplus ? "Đã lưu key BytePlus (" + AI.maskKey(k.byteplus) + ")." : "";
+  }
+  function collectApiSettings(){
+    return {
+      keys: { minimax: $("keyMinimax").value.trim(), byteplus: $("keyByteplus").value.trim(), vieneuUrl: $("vieneuUrl").value.trim(), vieneuVoice: $("vieneuVoice").value.trim() || "Trúc Ly" },
+      prefs: { imgProvider: $("imgProvider").value, ttsProvider: $("ttsProvider").value, ttsVoice: $("ttsVoice").value.trim() || AI.VOICE_DEFAULT, paidEnabled: $("paidToggle").checked === true }
+    };
+  }
+  $("btnSaveKeys").addEventListener("click", function(){
+    var c = collectApiSettings();
+    AI.saveKeys(localStorage, c.keys); savePrefs(c.prefs);
+    $("statusKeys").textContent = "Đã lưu cài đặt trong máy anh. Key MiniMax: " + AI.maskKey(c.keys.minimax) + " · Key BytePlus: " + AI.maskKey(c.keys.byteplus) + ".";
+    loadApiSettings();
+  });
+  async function checkProvider(prov, statusEl){
+    if(prov !== "vieneu" && !gatePaid()){ $(statusEl).textContent = "✗ API trả phí đang tắt — bật ở ô trên rồi mới kiểm tra key."; return; }
+    var c = collectApiSettings();
+    AI.saveKeys(localStorage, c.keys); savePrefs(c.prefs);
+    var el = $(statusEl); el.textContent = "Đang kiểm tra…";
+    try{
+      var key = prov === "vieneu" ? "" : AI.requireKey(c.keys, prov);
+      var r = await AI.checkKey(AI.defaultFetch(), prov, key, { serverUrl: c.keys.vieneuUrl });
+      el.textContent = "✓ " + r.note;
+    }catch(e){ el.textContent = "✗ " + e.message; }
+  }
+  $("btnCheckMinimax").addEventListener("click", function(){ checkProvider("minimax", "statusMinimax"); });
+  $("btnCheckByteplus").addEventListener("click", function(){ checkProvider("byteplus", "statusByteplus"); });
+  $("btnCheckVieneu").addEventListener("click", function(){ checkProvider("vieneu", "statusVieneu"); });
+  $("btnDelMinimax").addEventListener("click", function(){ AI.deleteKey(localStorage, "minimax"); loadApiSettings(); $("statusMinimax").textContent = "Đã xoá key MiniMax."; });
+  $("btnDelByteplus").addEventListener("click", function(){ AI.deleteKey(localStorage, "byteplus"); loadApiSettings(); $("statusByteplus").textContent = "Đã xoá key BytePlus."; });
+  $("btnDelVieneu").addEventListener("click", function(){ AI.deleteKey(localStorage, "vieneu"); loadApiSettings(); $("statusVieneu").textContent = "Đã xoá cài đặt VieNeu."; });
+  loadApiSettings();
+
+  // ---- HT API local (miễn phí, của riêng anh) ----
+  var HTAPI = window.HTStoryHTAPI;
+  function htApiPrefs(){
+    try{ return JSON.parse(localStorage.getItem("htStoryHtApi") || "{}"); }catch(e){ return {}; }
+  }
+  function saveHtApiPrefs(p){ try{ localStorage.setItem("htStoryHtApi", JSON.stringify(p)); }catch(e){} }
+  function loadHtApiSettings(){
+    var p = htApiPrefs();
+    $("htApiToggle").checked = HTAPI ? HTAPI.isEnabled(p) : false;
+    $("htApiUrl").value = HTAPI ? HTAPI.baseUrl(p) : "http://127.0.0.1:8765";
+    $("statusHtApi").textContent = HTAPI && HTAPI.isEnabled(p) ? "HT API local đang bật — bấm “Kiểm tra kết nối HT API” để chắc server đang chạy." : "HT API local đang tắt — app tự tách shot bằng logic trong trình duyệt.";
+  }
+  function collectHtApiSettings(){
+    return { htApiEnabled: $("htApiToggle").checked === true, htApiUrl: $("htApiUrl").value.trim() || "http://127.0.0.1:8765" };
+  }
+  async function buildWithHtApi(){
+    var p = htApiPrefs();
+    if (HTAPI && HTAPI.isEnabled(p)) {
+      $("stats").innerHTML = "<span class='chip'>Đang gọi HT API local…</span>";
+      try {
+        var r = await HTAPI.parseScript(fetch, p, $("script").value, $("projName").value, 10000);
+        build();
+        if (r && Array.isArray(r.shots) && r.shots.length) {
+          project.scenes = r.scenes; project.shots = r.shots; project.totalSeconds = r.totalSeconds;
+          var err = H.validateProject(project);
+          if (err) { build(); }
+          else {
+            $("stats").innerHTML = "<span class='chip'>"+project.scenes.length+" cảnh</span><span class='chip'>"+project.shots.length+" shot</span><span class='chip'>Dài khoảng "+H.fmtTime(project.totalSeconds)+"</span><span class='chip'>✓ Tách bằng HT API local</span>";
+            try{ localStorage.setItem("htStoryDraft", JSON.stringify(project)); }catch(e){}
+            renderShots(); return;
+          }
+        }
+      } catch (e) {
+        $("stats").innerHTML = "<span class='chip'>⚠ HT API không gọi được — dùng logic trong trình duyệt.</span>";
+      }
+    }
+    build();
+  }
+  $("btnCheckHtApi").addEventListener("click", async function(){
+    var p = collectHtApiSettings();
+    saveHtApiPrefs(p);
+    loadHtApiSettings();
+    var el = $("statusHtApi"); el.textContent = "Đang kiểm tra…";
+    try{
+      var r = await HTAPI.checkHealth(fetch, p, 10000);
+      el.textContent = "✓ HT API đang chạy tốt (" + r.service + " " + r.version + " · " + r.mode + ").";
+    }catch(e){ el.textContent = "✗ " + e.message + " Bật lại bằng: cd ~/ht-api && sh run.sh"; }
+  });
+  $("htApiToggle").addEventListener("change", function(){
+    saveHtApiPrefs(collectHtApiSettings());
+    loadHtApiSettings();
+  });
+  loadHtApiSettings();
+
+  $("paidToggle").addEventListener("change", function(){
+    var p = prefs(); p.paidEnabled = $("paidToggle").checked === true; savePrefs(p);
+    updatePaidUI();
+    if(p.paidEnabled) alert("Đã BẬT API trả phí. Từ giờ tạo ảnh/video/lồng tiếng bằng API sẽ tốn phí theo tài khoản của anh — kiểm tra giá trước khi tạo hàng loạt.");
+  });
+  // Điều khiển khung hình: đổi là áp ngay vào xem thử + lưu vào dự án.
+  // Đổi mẫu khung thì viền/letterbox/bo góc tự về mặc định của mẫu đó.
+  $("framePreset").addEventListener("change", function(){
+    if (FRM) {
+      var pd = FRM.presetDefaults($("framePreset").value);
+      $("frameLetterbox").checked = pd.letterbox;
+      $("frameBorderColor").value = pd.borderColor;
+      $("frameBorderPx").value = pd.borderPx;
+      $("frameBorderVal").textContent = pd.borderPx;
+      $("frameRounded").checked = pd.rounded;
+    }
+    applyFrameChange();
+  });
+  ["frameLetterbox","frameShowSafe","frameWatermark","frameRounded","frameChannel","frameBorderColor"].forEach(function(id){
+    $(id).addEventListener("change", applyFrameChange);
+  });
+  $("frameBorderPx").addEventListener("input", function(){ $("frameBorderVal").textContent = $("frameBorderPx").value; applyFrameChange(); });
+  $("frameChannel").addEventListener("change", applyFrameChange);
+  $("btnExportFree").addEventListener("click", exportFreeVideo);
+  $("btnAutoFilm").addEventListener("click", runAutoFilm);
+  $("btnExportAuto").addEventListener("click", exportAutoVideo);
+  $("btnStopSpeak").addEventListener("click", function(){ try{ if(window.HTStoryFree) window.HTStoryFree.stopNativeTts(window); }catch(e){} if("speechSynthesis" in window) window.speechSynthesis.cancel(); $("freeStatus").textContent = "Đã dừng đọc."; });
+  $("btnSpeakAll").addEventListener("click", function(){
+    if(!project || !project.shots.length){ alert("Làm phân cảnh trước đã."); return; }
+    var all = project.shots.map(function(s){ return s.who + ": " + s.text; }).join(" ");
+    if(speakText(all)) $("freeStatus").textContent = "Đang đọc toàn phim bằng giọng miễn phí trong máy (0 đồng).";
+  });
+  $("freeRate").addEventListener("input", function(){ $("freeRateVal").textContent = $("freeRate").value; });
+  $("freePitch").addEventListener("input", function(){ $("freePitchVal").textContent = $("freePitch").value; });
+  if("speechSynthesis" in window){ loadFreeVoices(); window.speechSynthesis.onvoiceschanged = loadFreeVoices; }
+  $("btnBuild").addEventListener("click", buildWithHtApi);
+  $("btnSample").addEventListener("click", function(){ $("script").value = SAMPLE; build(); });
+  $("btnClear").addEventListener("click", function(){ $("script").value = ""; project = null; $("stats").innerHTML=""; });
+  $("btnPrevShot").addEventListener("click", function(){ if(project){ cur = (cur+project.shots.length-1)%project.shots.length; renderShots(); } });
+  $("btnNextShot").addEventListener("click", function(){ if(project){ cur = (cur+1)%project.shots.length; renderShots(); } });
+  $("btnApplyStage").addEventListener("click", function(){ if(!project) return; project.shots[cur].camera = $("camSel").value; project.totalSeconds = H.totalSeconds(project.shots); drawStage(); alert("Đã áp cho "+project.shots[cur].id); });
+  $("btnPlay").addEventListener("click", function(){
+    if(!project || !project.shots.length){ alert("Làm phân cảnh trước đã."); return; }
+    if(playing){ clearInterval(timer); playing=false; $("btnPlay").textContent="▶ Xem thử trình chiếu"; return; }
+    playing=true; $("btnPlay").textContent="⏸ Dừng"; var i=0; drawPreview(0);
+    timer=setInterval(function(){ i++; if(i>=project.shots.length){ clearInterval(timer); playing=false; $("btnPlay").textContent="▶ Xem thử trình chiếu"; return; } drawPreview(i); }, 2000);
+  });
+  $("btnSave").addEventListener("click", function(){ if(!project) build(); try{ localStorage.setItem("htStoryProject", JSON.stringify(project)); alert("Đã lưu trong máy."); }catch(e){ alert("Không lưu được: "+e.message); } });
+  $("btnDownload").addEventListener("click", function(){
+    if(!project) build();
+    var blob = new Blob([JSON.stringify(project,null,2)], {type:"application/json"});
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "ht-story-studio-du-an.json"; a.click();
+  });
+  $("btnPrompts").addEventListener("click", async function(){
+    if(!project) build();
+    var txt = null;
+    var p = htApiPrefs();
+    if (HTAPI && HTAPI.isEnabled(p)) {
+      try {
+        var arr = await Promise.all(project.shots.map(function(s){
+          return HTAPI.getPrompt(fetch, p, s, project.frame && project.frame.preset, 3000);
+        }));
+        txt = project.shots.map(function(s,i){ return s.id+" — "+arr[i].prompt; }).join("\n");
+      } catch(e){ txt = null; }
+    }
+    if(!txt) txt = project.shots.map(function(s){ return s.id+" — "+H.shotPrompt(s, effFrame(s)); }).join("\n");
+    if(navigator.clipboard) navigator.clipboard.writeText(txt).then(function(){ alert("Đã copy "+project.shots.length+" prompt."); });
+    else alert(txt);
+  });
+  $("importFile").addEventListener("change", function(e){
+    var f = e.target.files[0]; if(!f) return;
+    var r = new FileReader();
+    r.onload = function(){ try{ var p = JSON.parse(r.result); var err = H.validateProject(p); if(err){ alert("File lỗi: "+err); return; } project = p; $("projName").value = p.name||""; $("script").value = p.script||""; cur=0; if(project.frame) saveFramePrefs(project.frame); syncFrameControls(project.frame); renderShots(); alert("Đã mở dự án: "+p.name); }catch(ex){ alert("Không đọc được file: "+ex.message); } };
+    r.readAsText(f);
+  });
+  try{ var d = localStorage.getItem("htStoryDraft"); if(d){ project = JSON.parse(d); $("projName").value = project.name||""; $("script").value = project.script||""; build(); } }catch(e){}
+  build();
+  if(project && project.frame) syncFrameControls(project.frame); else syncFrameControls(framePrefs());
+})();
+</script>
+</body>
+</html>
